@@ -5,6 +5,21 @@ return {
       "nvim-lua/plenary.nvim",
     },
     config = function()
+      -- Verifica se o llama-server está acessível antes de ativar o auto-trigger.
+      -- Sem isso, cada tentativa de completar gera "Request failed with exit code 7"
+      -- via noice/notify quando o servidor não está rodando.
+      local function llama_server_running()
+        local handle = io.popen("curl -sf --connect-timeout 1 http://127.0.0.1:8080/health 2>/dev/null")
+        if handle then
+          local result = handle:read("*a")
+          handle:close()
+          return result and #result > 0
+        end
+        return false
+      end
+
+      local auto_ft = llama_server_running() and { "*" } or {}
+
       require("minuet").setup({
         -- Provedor FIM (Fill-In-The-Middle) compatível com llama-server
         provider = "openai_fim_compatible",
@@ -44,8 +59,8 @@ return {
 
         -- Modo Virtual Text (estilo Copilot / ghost text inline automático)
         virtualtext = {
-          -- Ativa o trigger automático para todos os tipos de arquivo ("*")
-          auto_trigger_ft = { "*" },
+          -- Só ativa o trigger automático se o llama-server estiver rodando
+          auto_trigger_ft = auto_ft,
           auto_trigger_ignore_ft = { "TelescopePrompt", "fzf", "toggleterm", "help" },
           keymap = {
             -- Aceita a sugestão inteira

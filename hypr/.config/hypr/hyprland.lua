@@ -67,8 +67,13 @@ end)
 
 -- See https://wiki.hypr.land/Configuring/Advanced-and-Cool/Environment-variables/
 
+-- Adwaita is the installed XCursor theme; without this, Hyprland inherited the
+-- nonexistent "default" theme and rendered no visible pointer.
+hl.env("XCURSOR_THEME", "Adwaita")
 hl.env("XCURSOR_SIZE", "42")
-hl.env("HYPRCURSOR_SIZE", "26")
+-- Keep Hyprcursor's size aligned with the XCursor fallback. No HYPRCURSOR_THEME
+-- is set because Adwaita is an XCursor theme, not a Hyprcursor theme.
+hl.env("HYPRCURSOR_SIZE", "42")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
@@ -247,6 +252,11 @@ hl.config({
     force_default_wallpaper = 0, -- Set to 0 or 1 to disable the anime mascot wallpapers
     disable_hyprland_logo = true, -- If true disables the random hyprland logo / anime girl background. :(
     vrr = 1,                    -- Habilita FreeSync/VRR globalmente (AOC 24G30E)
+  },
+  -- O cursor por hardware pode ficar invisível com VRR/10-bit em 180 Hz.
+  -- A renderização por software mantém o ponteiro sempre visível.
+  cursor = {
+    no_hardware_cursors = 1,
   },
 })
 

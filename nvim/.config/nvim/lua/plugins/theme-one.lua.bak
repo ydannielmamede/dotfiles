@@ -86,6 +86,16 @@ return {
         ["@function.call"] = { fg = "$yellow" },
         ["@function.method"] = { fg = "$yellow" },
         ["@function.method.call"] = { fg = "$yellow" },
+        -- Capturas específicas de Python; necessárias porque os tokens
+        -- semânticos do LSP têm precedência sobre Tree-sitter.
+        ["@function.python"] = { fg = "$yellow" },
+        ["@function.call.python"] = { fg = "$yellow" },
+        ["@function.method.python"] = { fg = "$yellow" },
+        ["@function.method.call.python"] = { fg = "$yellow" },
+        ["@lsp.type.function.python"] = { fg = "$yellow" },
+        ["@lsp.type.method.python"] = { fg = "$yellow" },
+        ["@lsp.typemod.function.defaultLibrary.python"] = { fg = "$yellow" },
+        ["@lsp.typemod.method.defaultLibrary.python"] = { fg = "$yellow" },
 
         -- Destaque do Illuminate
         IlluminatedWordRead = { fg = "$fg", bg = "$bg1" },

@@ -41,7 +41,7 @@ function ll() {
 #zoxide
 eval "$(zoxide init bash)"
 
-#PATH .local/bin 
+#PATH .local/bin
 export PATH="$HOME/.local/bin:$PATH"
 
 #comando gcp

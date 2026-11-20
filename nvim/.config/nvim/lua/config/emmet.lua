@@ -24,4 +24,6 @@ vim.lsp.config("emmet_language_server", {
   },
 })
 
-vim.lsp.enable("emmet_language_server")
+if vim.fn.executable("emmet-language-server") == 1 then
+  vim.lsp.enable("emmet_language_server")
+end
