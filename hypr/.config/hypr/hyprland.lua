@@ -121,13 +121,13 @@ hl.config({
     resize_on_border = false,
 
     -- Please see https://wiki.hypr.land/Configuring/Advanced-and-Cool/Tearing/ before you turn this on
-    allow_tearing = false,
+    allow_tearing = true,
 
     layout = "dwindle",
   },
   scrolling = {
 
-    column_width = 0.67,
+    column_width = 0.8,
     fullscreen_on_one_column = false,
     -- follow_focus = true,
 
@@ -170,7 +170,7 @@ hl.config({
 hl.curve("fluid", { type = "bezier", points = { { 0.16, 1.0 }, { 0.3, 1.0 } } })
 hl.curve("snappy", { type = "bezier", points = { { 0.2, 0.95 }, { 0.1, 1.0 } } })
 hl.curve("easeOutCirc", { type = "bezier", points = { { 0.0, 0.55 }, { 0.45, 1.0 } } })
-hl.curve("liner", { type = "bezier", points = { { 1.0, 1.0 }, { 1.0, 1.0 } } })
+hl.curve("liner", { type = "bezier", points = { { 0.0, 0.0 }, { 1.0, 1.0 } } })
 
 -- ==========================================
 -- ANIMAÇÕES
@@ -205,21 +205,20 @@ hl.animation({ leaf = "borderangle", enabled = true, speed = 24.0, bezier = "lin
 
 -- Ref https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
 -- "Smart gaps" / "No gaps when only"
--- uncomment all if you wish to use that.
--- hl.workspace_rule({ workspace = "w[tv1]", gaps_out = 0, gaps_in = 0 })
--- hl.workspace_rule({ workspace = "f[1]",   gaps_out = 0, gaps_in = 0 })
--- hl.window_rule({
---     name  = "no-gaps-wtv1",
---     match = { float = false, workspace = "w[tv1]" },
---     border_size = 0,
---     rounding    = 0,
--- })
--- hl.window_rule({
---     name  = "no-gaps-f1",
---     match = { float = false, workspace = "f[1]" },
---     border_size = 0,
---     rounding    = 0,
--- })
+hl.workspace_rule({ workspace = "w[tv1]", gaps_out = 0, gaps_in = 0 })
+hl.workspace_rule({ workspace = "f[1]", gaps_out = 0, gaps_in = 0 })
+hl.window_rule({
+  name = "no-gaps-wtv1",
+  match = { float = false, workspace = "w[tv1]" },
+  border_size = 0,
+  rounding = 0,
+})
+hl.window_rule({
+  name = "no-gaps-f1",
+  match = { float = false, workspace = "f[1]" },
+  border_size = 0,
+  rounding = 0,
+})
 
 -- See https://wiki.hypr.land/Configuring/Layouts/Dwindle-Layout/ for more
 hl.config({
@@ -317,15 +316,48 @@ hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(terminal .. " -e openclaude"))
 
 -- Layout e Janelas
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
+hl.bind(mainMod .. " + T", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.layout("colresize +conf"))
-hl.bind(mainMod .. " + CTRL + H", hl.dsp.layout("colresize -0.1"))
-hl.bind(mainMod .. " + CTRL + L", hl.dsp.layout("colresize +0.1"))
+hl.bind(mainMod .. " + CTRL + H", hl.dsp.window.resize({ x = -25, y = 0, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + CTRL + L", hl.dsp.window.resize({ x = 25, y = 0, relative = true }), { repeating = true })
 
--- Utilitários (Wallpaper, Clipboard, Screenshot, Picker)
+-- Utilitários (Wallpaper, Clipboard, Screenshot, Picker, Filtro de luz azul)
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(ipc .. " panel-toggle wallpaper"))
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(ipc .. " panel-toggle clipboard"))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("hyprshot -m region"))
 hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("hyprpicker"))
+
+local gammastep_night = false
+hl.bind(mainMod .. " + SHIFT + T", function()
+  gammastep_night = not gammastep_night
+  local temp = gammastep_night and 3500 or 6500
+  hl.dispatch(
+    hl.dsp.exec_cmd("pkill -x gammastep; gammastep -O " .. temp .. " -P -l -30:0 -m wayland")
+  )
+end)
+
+-- Zoom / Lupa na área do cursor
+local zoom_factor = 1.0
+local function set_zoom(value)
+  zoom_factor = math.max(1.0, math.min(5.0, value))
+  hl.config({ cursor = { zoom_factor = zoom_factor } })
+end
+
+hl.bind(mainMod .. " + equal", function()
+  set_zoom(zoom_factor + 0.25)
+end, { repeating = true })
+hl.bind(mainMod .. " + minus", function()
+  set_zoom(zoom_factor - 0.25)
+end, { repeating = true })
+hl.bind(mainMod .. " + BackSpace", function()
+  set_zoom(1.0)
+end)
+hl.bind(mainMod .. " + ALT + mouse_up", function()
+  set_zoom(zoom_factor + 0.25)
+end)
+hl.bind(mainMod .. " + ALT + mouse_down", function()
+  set_zoom(zoom_factor - 0.25)
+end)
 
 -- Mover janelas com teclado (SHIFT + hjkl)
 hl.bind(mainMod .. " + SHIFT + H", hl.dsp.window.move({ direction = "l" }))
@@ -346,9 +378,40 @@ for i = 1, 10 do
   hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 
--- Workspace Especial (Scratchpad)
+-- Workspace Especial (Scratchpads)
 hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"))
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+
+hl.bind(mainMod .. " + backslash", hl.dsp.workspace.toggle_special("term"))
+hl.bind(mainMod .. " + SHIFT + backslash", hl.dsp.window.move({ workspace = "special:term" }))
+
+hl.bind(mainMod .. " + N", hl.dsp.workspace.toggle_special("notes"))
+hl.bind(mainMod .. " + SHIFT + N", hl.dsp.window.move({ workspace = "special:notes" }))
+
+local special_programs = {
+  ["special:term"] = { terminal, { float = true, size = { 1200, 720 } } },
+  ["special:notes"] = { terminal .. " -e nvim", { float = true, size = { 1200, 720 } } },
+}
+
+hl.on("workspace.created", function(ws)
+  if not ws.is_empty then
+    return
+  end
+
+  local program = special_programs[ws.addressable_name]
+  if not program then
+    return
+  end
+
+  local cmd, rules = table.unpack(program)
+  local launch_rules = {}
+  for k, v in pairs(rules) do
+    launch_rules[k] = v
+  end
+  launch_rules.workspace = ws.addressable_name .. " silent"
+
+  hl.exec_cmd(cmd, launch_rules)
+end)
 
 -- Scroll do mouse para navegar em workspaces
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
@@ -421,13 +484,16 @@ hl.window_rule({
   no_focus = true,
 })
 
--- Layer rules also return a handle.
--- local overlayLayerRule = hl.layer_rule({
---     name  = "no-anim-overlay",
---     match = { namespace = "^my-overlay$" },
---     no_anim = true,
--- })
--- overlayLayerRule:set_enabled(false)
+-- Blur limpo nos overlays e painéis do Noctalia (sem vazar nas bordas transparentes)
+hl.layer_rule({
+  name = "noctalia-blur",
+  match = {
+    namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
+  },
+  blur = true,
+  blur_popups = true,
+  ignore_alpha = 0.5,
+})
 
 -- Hyprland-run windowrule
 hl.window_rule({
@@ -444,5 +510,55 @@ hl.window_rule({
   size = { 1080, 920 },
 })
 
+-- Picture-in-Picture automático (flutuante, fixo nos workspaces, no canto inferior direito)
+hl.window_rule({
+  name = "picture-in-picture",
+  match = {
+    title = [[^([Pp]icture[-\s]?[Ii]n[-\s]?[Pp]icture|[Ii]magem em [Ii]magem)(.*)$]],
+  },
+  float = true,
+  pin = true,
+  keep_aspect_ratio = true,
+  size = { 480, 270 },
+  move = "monitor_w-window_w-20 monitor_h-window_h-20",
+  no_initial_focus = true,
+  suppress_event = "activate",
+})
+
+-- Regras de performance e tearing para jogos (180Hz / baixa latência)
+hl.window_rule({
+  name = "games-content",
+  match = { content = "game" },
+  immediate = true,
+  no_blur = true,
+  no_anim = true,
+  no_shadow = true,
+  idle_inhibit = "fullscreen",
+})
+
+hl.window_rule({
+  name = "games-class",
+  match = { class = "^(steam_app_.*|gamescope)$" },
+  immediate = true,
+  no_blur = true,
+  no_anim = true,
+  no_shadow = true,
+  idle_inhibit = "fullscreen",
+})
+
 -- For Noctalia Color templates
-require("noctalia").apply_theme()
+local noctalia = require("noctalia")
+noctalia.apply_theme()
+
+-- Sobrescreve active_border com gradiente para usar a animação borderangle
+-- (definido aqui porque noctalia.lua é gerado automaticamente pelo Noctalia)
+hl.config({
+  general = {
+    col = {
+      active_border = {
+        colors = { noctalia.colors.primary, noctalia.colors.secondary },
+        angle = 45,
+      },
+    },
+  },
+})
