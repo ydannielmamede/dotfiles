@@ -12,14 +12,14 @@
 ---- MONITORS ----
 ------------------
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
--- AOC 24G30E: 1920x1080@180, 10bpc, FreeSync (vrr) habilitado
+-- AOC 24G30E: 1920x1080@180, 10bpc, FreeSync (vrr = 2, apenas tela cheia)
 hl.monitor({
   output = "DP-1",
   mode = "1920x1080@180",
   position = "auto",
   scale = "auto",
   bitdepth = 10,
-  vrr = 1,
+  vrr = 2,
 })
 ---------------------
 ---- MY PROGRAMS ----
@@ -42,23 +42,27 @@ local menu = ipc .. " panel-toggle launcher"
 --
 hl.on("hyprland.start", function()
   hl.exec_cmd("mqtt-ram-arch")
-  hl.exec_cmd(
-    "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS"
-  )
-  hl.exec_cmd(
-    "systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS"
-  )
-  hl.exec_cmd(
-    "systemd-run --user --unit=hyprland-session --property=Type=oneshot --property=RemainAfterExit=yes --property=Wants=graphical-session.target --property=Before=graphical-session.target /usr/bin/true"
-  )
-  hl.exec_cmd("nm-applet")
+  -- O uwsm (hyprland-uwsm.desktop) já exporta o ambiente D-Bus/systemd e cria a sessão gráfica.
+  if not os.getenv("UWSM_FINALIZE_VARNAMES") then
+    hl.exec_cmd(
+      "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS"
+    )
+    hl.exec_cmd(
+      "systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS"
+    )
+    hl.exec_cmd(
+      "systemd-run --user --unit=hyprland-session --property=Type=oneshot --property=RemainAfterExit=yes --property=Wants=graphical-session.target --property=Before=graphical-session.target /usr/bin/true"
+    )
+  end
+  -- Rede gerenciada pelo Noctalia; descomente se precisar do ícone de bandeja do NetworkManager
+  -- hl.exec_cmd("nm-applet")
   -- hl.exec_cmd("qs -c noctalia-shell")
   hl.exec_cmd("noctalia --daemon")
-  hl.exec_cmd("sshfs dannielmamede@192.168.0.81:/home/dannielmamede/ rasp/")
+  hl.exec_cmd(
+    "sshfs dannielmamede@192.168.0.81:/home/dannielmamede/ rasp/ -o reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,ConnectTimeout=5"
+  )
 
-  -- Filtro de luz azul via gammastep (gamma 1.0, temp 6500K = neutro)
-  -- Ajuste on-demand via binds SUPER+SHIFT+T (toggle dia/noite)
-  hl.exec_cmd("gammastep -O 6500 -P -l -30:0 -m wayland")
+  -- Filtro de luz azul via gammastep é iniciado sob demanda via SUPER+SHIFT+T (6500K já é o padrão neutro)
 end)
 
 -------------------------------
@@ -152,9 +156,10 @@ hl.config({
 
     blur = {
       enabled = true,
-      size = 2,
-      passes = 4,
+      size = 3,
+      passes = 2,
       vibrancy = 0.1696,
+      xray = true,
     },
   },
 
@@ -201,7 +206,7 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 3.2, bezier = 
 
 -- Bordas
 hl.animation({ leaf = "border", enabled = true, speed = 2.5, bezier = "fluid" })
-hl.animation({ leaf = "borderangle", enabled = true, speed = 24.0, bezier = "liner", style = "loop" })
+hl.animation({ leaf = "borderangle", enabled = false, speed = 24.0, bezier = "liner", style = "loop" })
 
 -- Ref https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
 -- "Smart gaps" / "No gaps when only"
@@ -250,12 +255,17 @@ hl.config({
   misc = {
     force_default_wallpaper = 0, -- Set to 0 or 1 to disable the anime mascot wallpapers
     disable_hyprland_logo = true, -- If true disables the random hyprland logo / anime girl background. :(
-    vrr = 1,                    -- Habilita FreeSync/VRR globalmente (AOC 24G30E)
+    disable_autoreload = true, -- Evita monitoramento contínuo em disco (use `hyprctl reload` após editar)
+    vrr = 2, -- Habilita FreeSync/VRR apenas em tela cheia (evita oscilações no desktop)
   },
-  -- O cursor por hardware pode ficar invisível com VRR/10-bit em 180 Hz.
-  -- A renderização por software mantém o ponteiro sempre visível.
+  -- Cursor por hardware habilita direct_scanout e evita recomposição contínua na GPU.
+  -- Com vrr = 2 no desktop, reduz o risco do bug de cursor invisível em 10-bit/180 Hz (volte para 1 se ocorrer).
   cursor = {
-    no_hardware_cursors = 1,
+    no_hardware_cursors = 0,
+  },
+  render = {
+    direct_scanout = 2, -- 2 = auto (pula composição em jogos/vídeos em tela cheia)
+    new_render_scheduling = true, -- Dynamic triple buffering quando a GPU aperta
   },
 })
 
@@ -330,10 +340,11 @@ hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("hyprpicker"))
 local gammastep_night = false
 hl.bind(mainMod .. " + SHIFT + T", function()
   gammastep_night = not gammastep_night
-  local temp = gammastep_night and 3500 or 6500
-  hl.dispatch(
-    hl.dsp.exec_cmd("pkill -x gammastep; gammastep -O " .. temp .. " -P -l -30:0 -m wayland")
-  )
+  if gammastep_night then
+    hl.dispatch(hl.dsp.exec_cmd("pkill -x gammastep; gammastep -O 3500 -P -l -30:0 -m wayland"))
+  else
+    hl.dispatch(hl.dsp.exec_cmd("pkill -x gammastep"))
+  end
 end)
 
 -- Zoom / Lupa na área do cursor
@@ -484,6 +495,13 @@ hl.window_rule({
   no_focus = true,
 })
 
+-- Mantém sombras apenas em janelas flutuantes (economiza renderização nas janelas tiled)
+hl.window_rule({
+  name = "no-shadow-tiled",
+  match = { float = false },
+  no_shadow = true,
+})
+
 -- Blur limpo nos overlays e painéis do Noctalia (sem vazar nas bordas transparentes)
 hl.layer_rule({
   name = "noctalia-blur",
@@ -491,7 +509,7 @@ hl.layer_rule({
     namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
   },
   blur = true,
-  blur_popups = true,
+  blur_popups = false,
   ignore_alpha = 0.5,
 })
 
@@ -550,7 +568,7 @@ hl.window_rule({
 local noctalia = require("noctalia")
 noctalia.apply_theme()
 
--- Sobrescreve active_border com gradiente para usar a animação borderangle
+-- Sobrescreve active_border com gradiente estático em 45° (borderangle desabilitado para economizar GPU)
 -- (definido aqui porque noctalia.lua é gerado automaticamente pelo Noctalia)
 hl.config({
   general = {
